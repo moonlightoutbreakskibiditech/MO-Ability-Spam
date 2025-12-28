@@ -1,0 +1,67 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local Remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("WolvesSkill")
+
+-- SETTINGS
+local MIN_DISTANCE = 5
+local MAX_DISTANCE = 60
+local CHECK_INTERVAL = 0.15
+local ATTACK_COOLDOWN = 0.5
+
+local lastHit = {}
+
+-- Get HumanoidRootPart (best option)
+local function getRoot(character)
+    return character and character:FindFirstChild("HumanoidRootPart")
+end
+
+-- Get a valid leg for R6 or R15
+local function getLeg(character)
+    return character:FindFirstChild("Left Leg")
+        or character:FindFirstChild("LeftLowerLeg")
+        or character:FindFirstChild("LeftUpperLeg")
+end
+
+local function canHit(player)
+    local now = tick()
+    if lastHit[player] and now - lastHit[player] < ATTACK_COOLDOWN then
+        return false
+    end
+    lastHit[player] = now
+    return true
+end
+
+local function fireWolvesSkill(targetPart)
+    Remote:FireServer({
+        Hit = targetPart
+    })
+end
+
+local function checkAndAttack()
+    local myChar = LocalPlayer.Character
+    local myRoot = getRoot(myChar)
+    if not myRoot then return end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local char = player.Character
+            local humanoid = char:FindFirstChild("Humanoid")
+            local enemyRoot = getRoot(char)
+            local leg = getLeg(char)
+
+            if humanoid and humanoid.Health > 0 and enemyRoot and leg then
+                local distance = (myRoot.Position - enemyRoot.Position).Magnitude
+                if distance >= MIN_DISTANCE and distance <= MAX_DISTANCE and canHit(player) then
+                    fireWolvesSkill(leg)
+                end
+            end
+        end
+    end
+end
+
+while true do
+    task.wait(CHECK_INTERVAL)
+    pcall(checkAndAttack)
+end
